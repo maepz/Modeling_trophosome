@@ -231,6 +231,64 @@ summaries and pairwise-lobule table. The much larger restartable blocks,
 release to the Mac after completion, and preserve the scratch directory until
 all downstream analyses have been checked.
 
+## Safely reclaim HPC scratch space
+
+The cleanup utility inventories the machine-local scratch tree and removes only
+reviewed, reproducible intermediates. It never selects the new complete
+32-lobule x 64-host stage. Listing and planning are read-only; deletion requires
+both `--execute` and a literal confirmation phrase.
+
+First stop or finish every trophosome `tmux` job. Then inventory the scratch
+tree. Exact size measurement can take several minutes when a stage contains
+many files; add `--no-size` for a quick classification pass.
+
+```bash
+cd /home/qiulab/data/CRF_project/work/Modeling_trophosome
+bash scripts/hpc/cleanup_trophosome_scratch.sh --inventory
+```
+
+Automatically disposable material is limited to the Phase 0 HPC smoke output,
+archived failed attempts and the layout's staging directory. Preview it first:
+
+```bash
+bash scripts/hpc/cleanup_trophosome_scratch.sh --disposable
+```
+
+After checking every printed path, perform that cleanup with:
+
+```bash
+bash scripts/hpc/cleanup_trophosome_scratch.sh \
+  --disposable \
+  --execute \
+  --confirm DELETE-TROPHOSOME-SCRATCH
+```
+
+Whole Phase 1 stages are never included automatically. Select one by its exact
+relative scratch path. For example, this previews removal of the legacy
+no-migration pilot:
+
+```bash
+bash scripts/hpc/cleanup_trophosome_scratch.sh \
+  --stage p01-neutral-feedback/s01-pilot
+```
+
+The utility checks every manifest-listed `completion.json` and requires the
+corresponding portable analysis/report evidence in the repository. Repeat the
+reviewed command with `--execute --confirm DELETE-TROPHOSOME-SCRATCH` to remove
+it. Several `--stage` arguments may be supplied in one transaction.
+
+Deleting a whole stage makes later re-compilation from raw counts impossible.
+In particular, retain the Stage 3 waves until the db-RDA, Hellinger RDA and PRC
+inputs and their provenance have been checked and copied off the server. An
+incomplete stage is refused unless `--allow-incomplete-stage` is also supplied;
+that override is intended only for abandoned test runs.
+
+Before deletion, selected directories are renamed into a private quarantine
+inside the same scratch filesystem. They are then removed and a permanent JSON
+record is retained under `<scratch>/cleanup-history/`. Cleanup is refused when
+a trophosome process or an active launch lock is detected. Unclassified paths
+are reported but never deleted.
+
 ## Phase 1 Stage 1: model-2.1 first pilot
 
 The fixed-regional-pool pilot uses:
