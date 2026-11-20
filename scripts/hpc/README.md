@@ -1,13 +1,14 @@
 # Trophosome HPC workflow
 
-This guide follows the order in which the Phase 1 experiments are run:
+This guide follows the order in which the maintained experiments are run:
 
 1. one-time HPC and notification setup;
-2. the model-2.1 first pilot;
-3. the Phase 1 second pilot;
-4. Stage 3 Wave 1;
-5. Stage 3 Wave 2 and its adaptive continuation; and
-6. Stage 3 Wave 3 bridge experiment.
+2. the complete Phase 0 multi-lobule selection experiment;
+3. the model-2.1 first pilot;
+4. the Phase 1 second pilot;
+5. Stage 3 Wave 1;
+6. Stage 3 Wave 2 and its adaptive continuation; and
+7. Stage 3 Wave 3 bridge experiment.
 
 Complete each experiment's checks, simulations, audit, and report before moving
 to the next section.
@@ -39,7 +40,7 @@ the console copy.
 
 ### How the launchers select Python
 
-Every maintained Phase 1 launcher can be called either before or after the
+Every maintained experiment launcher can be called either before or after the
 `trophosome` environment is activated. If that environment is already active,
 the launcher uses its Python directly and does not require the `mamba` command
 to remain in `PATH`. If it is not active, the launcher initializes mamba,
@@ -89,16 +90,146 @@ emails for every GitHub Actions test workflow.
 
 Notifications are sent for real simulations, including `--smoke-only`, but not
 for `--prepare-only`, `--dry-run`, `--check-smoke`, `--assess-only`,
-`--summarize-only`, `--community-only`, `--endpoint-only`, `--prc-only` or
-`--report-only`. A GitHub or network failure never changes the completed
-simulation's exit status. Set `TROPHOSOME_GITHUB_NOTIFY=off` to disable GitHub
-notices. The former `mailx`/`mail`/`sendmail` method remains as an automatic
-fallback when no GitHub token is configured.
+`--audit-only`, `--summarize-only`, `--community-only`, `--endpoint-only`,
+`--prc-only` or `--report-only`. A GitHub or network failure never changes the
+completed simulation's exit status. Set `TROPHOSOME_GITHUB_NOTIFY=off` to
+disable GitHub notices. The former `mailx`/`mail`/`sendmail` method remains as
+an automatic fallback when no GitHub token is configured.
 
-Every maintained Phase 1 launcher, including Wave 3 and future launchers, must
+Every maintained experiment launcher, including Wave 3 and future launchers, must
 use this shared notification wrapper. An automated test checks that a new
 `launch_phase*.sh` script either uses the wrapper directly or delegates to a
 launcher that does.
+
+## Phase 0 complete multi-lobule selection experiment
+
+This stage compares neutral and within-host selection across both growth
+histories and both trophosome architectures. The frozen complete design is:
+
+- 8 conditions: 2 growth histories × 2 architectures × selection off/on;
+- 64 independent simulated hosts per condition;
+- 32 sampled terminal lobules per host;
+- 512 host-condition records and 16,384 terminal-lobule endpoint communities;
+- identical sampled lobule topology for each matched neutral/selected replicate;
+- four restartable seed blocks of 16 hosts per condition; and
+- eight condition blocks run concurrently by default.
+
+The four seed blocks are a computational partition only. Together they give
+the requested 64 hosts per condition. This partition lowers peak memory and
+limits an interrupted run to at most one 16-host block. The 940XA has no batch
+scheduler, so use `tmux`.
+
+After pulling the frozen revision, activate the maintained environment and
+install the report dependencies:
+
+```bash
+cd /home/qiulab/data/CRF_project/work/Modeling_trophosome
+git pull --ff-only
+eval "$(mamba shell hook -s bash)"
+mamba activate trophosome
+python -m pip install -e '.[report]'
+git status --short
+```
+
+The Git status must be clean. The launcher fingerprints the maintained Phase 0
+model files and refuses to continue a stage created by different source code.
+It reads the existing machine-local `layout.local.json` described below.
+
+### 1. Verify and prepare
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection.sh --dry-run
+bash scripts/hpc/launch_phase0_multilobule_selection.sh --prepare-only
+```
+
+The dry run must report 8 conditions, 32 lobules per host, 64 hosts per
+condition, four 16-host seed blocks and 32 restartable blocks. Raw blocks and
+large exact-count tables go below:
+
+```text
+<configured scratch>/p00-phase0-selection/
+s02-multilobule-selection-q32-h64/
+```
+
+### 2. Run the HPC safety experiment
+
+The Mac smoke run verifies model logic. This short HPC smoke additionally checks
+the server environment, parallel launch, storage and timing:
+
+```bash
+tmux new -s trophosome-phase0-multilobule-smoke
+bash scripts/hpc/launch_phase0_multilobule_selection.sh --smoke-only
+```
+
+Detach with `Ctrl-b`, then `d`. Reconnect with:
+
+```bash
+tmux attach -t trophosome-phase0-multilobule-smoke
+```
+
+After it finishes, calculate the full-run projection:
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection.sh --check-smoke
+```
+
+Proceed only when the JSON output contains `"passed": true`. The assessment
+audits all eight smoke blocks, projects compute time and output size, and checks
+free scratch space. The complete launch requires this gate unless
+`--skip-smoke-gate` is supplied after explicit manual review.
+
+### 3. Run the complete experiment
+
+```bash
+tmux new -s trophosome-phase0-multilobule
+bash scripts/hpc/launch_phase0_multilobule_selection.sh
+```
+
+The launcher runs four waves. Each wave contains all eight conditions and 16
+hosts per condition. Eight condition blocks are concurrent; every numerical
+library is restricted to one thread. To reduce the server load:
+
+```bash
+TROPHOSOME_PHASE0_MULTILOBULE_JOBS=4 \
+  bash scripts/hpc/launch_phase0_multilobule_selection.sh
+```
+
+If the session is interrupted, repeat the identical command. Valid completed
+blocks are audited and skipped. An atomic lock prevents two full launchers from
+writing to the same stage. Do not run two launchers for the same output at once.
+
+The simulation requests the standard GitHub completion notification. The
+prepare, dry-run, smoke assessment, audit and report-only commands do not send
+notifications; the actual smoke and complete simulations do.
+
+### 4. Audit and rebuild the report
+
+The full launcher automatically audits all 32 blocks, streams the large long
+tables to disk, and creates the standard and biologist-friendly reports. Audit
+without changing anything using:
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection.sh --audit-only
+```
+
+Rebuild tables and reports from completed blocks without rerunning simulation:
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection.sh --report-only
+```
+
+The compact portable release is written to:
+
+```text
+results/phase0-multilobule-selection-complete/
+```
+
+It contains the stand-alone HTML report, figures, host summaries, terminal
+summaries and pairwise-lobule table. The much larger restartable blocks,
+`terminal-strain-counts.csv` and `strain-occupancy.csv` remain in HPC scratch;
+`portable-release.json` records their absolute location. Copy the portable
+release to the Mac after completion, and preserve the scratch directory until
+all downstream analyses have been checked.
 
 ## Phase 1 Stage 1: model-2.1 first pilot
 
