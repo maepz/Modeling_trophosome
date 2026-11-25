@@ -13,6 +13,62 @@ This guide follows the order in which the maintained experiments are run:
 Complete each experiment's checks, simulations, audit, and report before moving
 to the next section.
 
+## Phase 0 panmictic/arborescent demographic comparison
+
+This restartable run crosses the four Phase 0 demographic histories with the
+panmictic, larger-lobule arborescent and smaller-lobule arborescent
+architectures. The manuscript-scale defaults are 2,048 genealogies per cell,
+an endpoint sample of 1,000 bacteria, 16 genealogies per restartable block and
+eight concurrent workers.
+
+After activating the `trophosome` environment, install the ancestry,
+statistical and plotting dependencies once:
+
+```bash
+python -m pip install -e '.[coalescent,plot]'
+```
+
+Inspect the frozen design without running simulations:
+
+```bash
+bash scripts/hpc/launch_phase0_architecture_demography.sh --dry-run
+```
+
+Run the experiment in a persistent session:
+
+```bash
+tmux new -s trophosome-phase0-architecture
+bash scripts/hpc/launch_phase0_architecture_demography.sh
+```
+
+Repeating the same command skips valid completed blocks. After all blocks are
+present, regenerate the complete analysis without rerunning simulations with:
+
+```bash
+bash scripts/hpc/launch_phase0_architecture_demography.sh --report-only
+```
+
+The report stage compiles all 2,048 hosts per cell, recomputes the
+Brown–Forsythe and jackpot-frequency tests, applies the planned Holm
+corrections, recomputes the variance and jackpot decompositions with 30,000
+bootstrap samples, and then rebuilds the figure. It does not reuse statistics
+or percentages from the 256-host pilot. The main output is the standalone
+report:
+
+```text
+results/phase0-architecture-demography-full/
+  phase0-architecture-demography-report.html
+```
+
+The same directory contains the publication figure in PNG, SVG and PDF
+formats, the compiled endpoint distributions, the endpoint summary, all test
+results and all decomposition tables. The HTML report embeds the figure, so it
+can be copied from the HPC and opened without its companion files.
+
+To reduce or increase concurrency, set
+`TROPHOSOME_PHASE0_ARCHITECTURE_JOBS`. Numerical libraries remain restricted
+to one thread per worker.
+
 ## Before starting
 
 ### HPC environment probe
