@@ -345,6 +345,82 @@ bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh --audit-o
 bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh --report-only
 ```
 
+### Terminal-lobule saturation experiment
+
+This separate experiment asks whether estimates of within-host heterogeneity
+stabilize as more terminal lobules are sampled from the same host. Its frozen
+design is:
+
+- 8 conditions: 2 growth histories × 2 architectures × selection off/on;
+- 32 independent hosts per condition;
+- one parent sample of 128 terminal lobules per host;
+- nested `q = 16, 32, 64, 128` subsets defined by a random inclusion rank;
+- two restartable blocks of 16 hosts per condition; and
+- 256 host-condition simulations, 32,768 terminal endpoints and 2,080,768
+  exact q=128 terminal pairs.
+
+Each host is simulated only once at q=128. The q=16 sample is contained in
+q=32, which is contained in q=64, which is contained in q=128. Consequently,
+movement along a saturation curve reflects sampling more lobules from the same
+host pedigree rather than comparing different simulated hosts. This experiment
+uses its own scratch and portable-output directories and does not alter the
+q=32 host-replication experiment.
+
+After pulling the frozen commit, inspect and prepare the experiment:
+
+```bash
+bash scripts/hpc/launch_phase0_lobule_saturation.sh --dry-run
+bash scripts/hpc/launch_phase0_lobule_saturation.sh --prepare-only
+```
+
+The dry run must report 8 conditions, 32 hosts per condition, parent q=128,
+the four nested q values and 16 restartable blocks. Keep at least 5 GiB free in
+the configured scratch filesystem.
+
+Run one q=128 host in every condition to measure the server-specific runtime
+and storage projection:
+
+```bash
+tmux new -s trophosome-phase0-saturation-smoke
+bash scripts/hpc/launch_phase0_lobule_saturation.sh --smoke-only
+```
+
+After the smoke run finishes, inspect its projection:
+
+```bash
+bash scripts/hpc/launch_phase0_lobule_saturation.sh --check-smoke
+```
+
+Proceed only when the assessment reports `"passed": true`. Start the complete
+experiment in a persistent session:
+
+```bash
+tmux new -s trophosome-phase0-saturation
+bash scripts/hpc/launch_phase0_lobule_saturation.sh
+```
+
+Eight condition blocks run concurrently by default. Reduce this with
+`TROPHOSOME_PHASE0_SATURATION_JOBS=4` if another server workload is active.
+Repeating the same launch audits and skips valid completed blocks. The actual
+smoke and complete simulations send the standard GitHub completion notice.
+
+The full q=128 pairwise arrays and endpoint strain states remain in restartable
+NPZ blocks. The compiler does not create a multi-million-row pairwise CSV.
+Instead, the portable release contains nested-q host summaries, the reproducible
+terminal inclusion ranks, shared-depth aggregates, convergence summaries,
+figures and a standalone HTML report under:
+
+```text
+results/phase0-lobule-saturation/
+```
+
+Audit or rebuild that release without rerunning simulations using:
+
+```bash
+bash scripts/hpc/launch_phase0_lobule_saturation.sh --audit-only
+bash scripts/hpc/launch_phase0_lobule_saturation.sh --report-only
+```
+
 ## Safely reclaim HPC scratch space
 
 The cleanup utility inventories the machine-local scratch tree and removes only

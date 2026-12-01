@@ -109,6 +109,7 @@ STAGES = (
 STAGE_BY_PATH = {stage.relative_path: stage for stage in STAGES}
 DISPOSABLE_PATHS = (
     "p00-phase0-selection/s02-multilobule-selection-smoke-q4-h2",
+    "p00-phase0-selection/s03-lobule-saturation-smoke-q128-h1",
     "_failed-attempts",
     "staging",
 )

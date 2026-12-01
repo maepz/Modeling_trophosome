@@ -42,6 +42,11 @@ def test_disposable_cleanup_is_dry_run_by_default_and_preserves_current_stage(
         / "p00-phase0-selection"
         / "s02-multilobule-selection-smoke-q4-h2"
     )
+    saturation_smoke = (
+        scratch
+        / "p00-phase0-selection"
+        / "s03-lobule-saturation-smoke-q128-h1"
+    )
     current = (
         scratch
         / "p00-phase0-selection"
@@ -49,14 +54,17 @@ def test_disposable_cleanup_is_dry_run_by_default_and_preserves_current_stage(
     )
     repository.mkdir()
     smoke.mkdir(parents=True)
+    saturation_smoke.mkdir(parents=True)
     current.mkdir(parents=True)
     (smoke / "temporary.bin").write_bytes(b"smoke")
+    (saturation_smoke / "temporary.bin").write_bytes(b"smoke")
     (current / "important.bin").write_bytes(b"current")
 
     preview = _run(repository, scratch, "--disposable", "--no-size")
     assert preview.returncode == 0, preview.stderr
     assert "DRY RUN" in preview.stdout
     assert smoke.exists()
+    assert saturation_smoke.exists()
     assert current.exists()
 
     cleanup = _run(
@@ -70,12 +78,13 @@ def test_disposable_cleanup_is_dry_run_by_default_and_preserves_current_stage(
     )
     assert cleanup.returncode == 0, cleanup.stderr
     assert not smoke.exists()
+    assert not saturation_smoke.exists()
     assert current.exists()
     histories = list((scratch / "cleanup-history").glob("cleanup-*.json"))
     assert len(histories) == 1
     payload = json.loads(histories[0].read_text(encoding="utf-8"))
     assert payload["status"] == "complete"
-    assert payload["entries"][0]["state"] == "deleted"
+    assert {entry["state"] for entry in payload["entries"]} == {"deleted"}
 
 
 def test_complete_stage_requires_explicit_selection_and_portable_evidence(
