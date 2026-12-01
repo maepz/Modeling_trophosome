@@ -287,6 +287,64 @@ summaries and pairwise-lobule table. The much larger restartable blocks,
 release to the Mac after completion, and preserve the scratch directory until
 all downstream analyses have been checked.
 
+### Extend host replication to 256 hosts per condition
+
+The host-replication extension keeps the endpoint sampling fixed at 32 terminal
+lobules per host. It adds independent hosts, rather than resampling additional
+lobules from the existing hosts. The final design contains:
+
+- the same 8 neutral/selected demographic and architectural conditions;
+- 256 independent hosts per condition;
+- 32 sampled terminal lobules per host;
+- 2,048 host-condition records and 65,536 terminal-lobule communities; and
+- 16 seed blocks of 16 hosts per condition.
+
+This job extends the completed 128-host dataset. That dataset comprises the
+original seed blocks 0--3 plus the first extension blocks 4--7. Confirm that
+all 64 existing condition blocks are valid before preparing the new job:
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection_extension.sh --audit-only
+```
+
+If the 128-host extension has not yet been run on this server, first use
+`launch_phase0_multilobule_selection_extension.sh` to prepare and complete it.
+Its `--report-only` mode creates the required audited 128-host completion
+record.
+
+Inspect and freeze the H128-to-H256 extension without simulating:
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh --dry-run
+bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh --prepare-only
+```
+
+The dry run must report 128 new hosts per condition, 256 combined hosts per
+condition, 32 lobules per host and 64 new / 128 combined restartable condition
+blocks. Run the extension in a persistent session:
+
+```bash
+tmux new -s trophosome-phase0-multilobule-h256
+bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh
+```
+
+The runner adds seed blocks 8--15 to the same scratch stage. It audits and
+retains blocks 0--7, and never overwrites a valid completed block. Repeating
+the identical command resumes an interrupted job. Eight condition blocks run
+concurrently by default; use `TROPHOSOME_PHASE0_MULTILOBULE_JOBS=4` before the
+launcher to reduce that number.
+
+The full launch rebuilds all derived tables and reports from the combined 256
+hosts, updates `results/phase0-multilobule-selection-complete/`, and sends the
+standard GitHub completion notification. The previous 128-host completion
+record is preserved as `hpc-h128-completion.json`. Audit or rebuild without
+simulating using:
+
+```bash
+bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh --audit-only
+bash scripts/hpc/launch_phase0_multilobule_selection_host_extension.sh --report-only
+```
+
 ## Safely reclaim HPC scratch space
 
 The cleanup utility inventories the machine-local scratch tree and removes only
